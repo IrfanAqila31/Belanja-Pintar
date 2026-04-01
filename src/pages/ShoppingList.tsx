@@ -107,6 +107,9 @@ const ShoppingList = () => {
   // State buat input manual sama input AI
   const [input, setInput] = useState("");
   const [aiInput, setAiInput] = useState("");
+  const [lastAiQuery, setLastAiQuery] = useState<string | null>(() => 
+    localStorage.getItem("lastAiQuery")
+  );
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -114,6 +117,15 @@ const ShoppingList = () => {
   useEffect(() => {
     localStorage.setItem("items", JSON.stringify(items));
   }, [items]);
+
+  // Simpan query terakhir juga biar gak ilang pas refresh
+  useEffect(() => {
+    if (lastAiQuery) {
+      localStorage.setItem("lastAiQuery", lastAiQuery);
+    } else {
+      localStorage.removeItem("lastAiQuery");
+    }
+  }, [lastAiQuery]);
 
   // Fungsi buat nambah barang manual
   const handleSubmit = (e: React.FormEvent) => {
@@ -140,8 +152,8 @@ const ShoppingList = () => {
     setError(null);
 
     try {
-      const ingredients = await getRecipeIngredients(aiInput);
-      const newItems: Item[] = ingredients.map((name, index) => ({
+      const result = await getRecipeIngredients(aiInput);
+      const newItems: Item[] = result.ingredients.map((name, index) => ({
         id: Date.now() + index,
         name,
         completed: false,
@@ -149,6 +161,7 @@ const ShoppingList = () => {
       }));
 
       setItems((prev) => [...newItems, ...prev]);
+      setLastAiQuery(result.itemName);
       setAiInput("");
     } catch (err) {
       const errorMessage =
@@ -182,6 +195,7 @@ const ShoppingList = () => {
   const clearAll = () => {
     if (confirm("Serius mau hapus semua daftar belanjanya?")) {
       setItems([]);
+      setLastAiQuery(null);
     }
   };
 
@@ -395,7 +409,7 @@ const ShoppingList = () => {
                   <div className="flex items-center gap-2">
                     <History size={16} className="text-slate-400" />
                     <span className="text-xs font-bold text-slate-400 uppercase tracking-widest font-sans">
-                      Saran dari AI
+                      {lastAiQuery ? `Bahan untuk ${lastAiQuery}` : "Saran dari AI"}
                     </span>
                   </div>
                 </header>
