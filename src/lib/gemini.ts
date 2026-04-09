@@ -1,3 +1,5 @@
+import axios from 'axios';
+
 const API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
 
 export interface RecipeResponse {
@@ -20,29 +22,23 @@ export async function getRecipeIngredients(userInput: string): Promise<RecipeRes
   Hanya berikan JSON saja tanpa teks lain atau markdown code block. Gunakan bahasa Indonesia.`;
 
   try {
-    const response = await fetch(
+    const response = await axios.post(
       `https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key=${API_KEY}`,
       {
-        method: "POST",
+        contents: [
+          {
+            parts: [{ text: prompt }],
+          },
+        ],
+      },
+      {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [{ text: prompt }],
-            },
-          ],
-        }),
       }
     );
 
-    if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error?.message || "Gagal menghubungi AI");
-    }
-
-    const data = await response.json();
+    const data = response.data;
     const text = data.candidates[0].content.parts[0].text;
     
     // Bersihkan teks (terkadang AI memberikan markdown ```json ... ```)
@@ -60,6 +56,14 @@ export async function getRecipeIngredients(userInput: string): Promise<RecipeRes
     throw new Error("Format respon AI tidak valid");
   } catch (error) {
     console.error("Gemini Error:", error);
+    if (axios.isAxiosError(error)) {
+        if (error.response?.status === 503) {
+            throw new Error("Sistem AI Google sedang sibuk (Overload). Silakan coba beberapa saat lagi.");
+        }
+        if (error.response?.data?.error?.message) {
+            throw new Error(error.response.data.error.message);
+        }
+    }
     throw error;
   }
 }
